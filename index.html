@@ -7947,7 +7947,7 @@ const App = {
 
     // Test 2 (Phase 2): Tiered Member Loan Slab (1% & 2%) + Weekly 14-Wk (12% Cut)
     const stSlab = LoanEngine.computeLoanStatus({ loanDate: new Date().toISOString().split('T')[0], principalPaise: 2500000, principalRepaidPaise: 0, status: 'Active' }, rules[0]);
-    const prevWk = LoanEngine.computeDisbursementPreview(1400000, rules[2]);
+    const prevWk = LoanEngine.computeDisbursementPreview(1400000,rules.find(r => r.id === 'RULE_WEEKLY_14'));
     log('Phase 2: Slab (1%/2%) & Weekly (12% Cut / 14 Wks)', '₹25k Member Loan & ₹14k Weekly Loan', 'Slab Int: ₹400, Wk Cut: ₹1,680, EMI: ₹1,000', `Slab: ${Accounting.formatINR(stSlab.currentPeriodInterestPaise)}, Cut: ${Accounting.formatINR(prevWk.upfrontInterestPaise)}, EMI: ${Accounting.formatINR(prevWk.installmentPaise)}`, stSlab.currentPeriodInterestPaise === 40000 && prevWk.upfrontInterestPaise === 168000 && prevWk.installmentPaise === 100000);
 
     // Test 3 (Phase 3): Balance Sheet Equation & P&L Integrity
