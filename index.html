@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>കളരി സ്വയംസഹായ സംഘം — SHG Portal Accounting Suite (v17)</title>
+  <title>കളരി സ്വയംസഹായ സംഘം — SHG Portal Accounting Suite (v18)</title>
   <link rel="manifest" href="manifest.json">
   <style>
 :root {
@@ -255,6 +255,7 @@ input, select, textarea {
         <button class="nav-btn active" data-view="dashboard">📊 A. ഡാഷ്‌ബോർഡ് (Dashboard)</button>
         <button class="nav-btn" data-view="members">👥 D. മെമ്പർ രജിസ്റ്റർ (Members)</button>
         <button class="nav-btn" data-view="funds">🏦 E. ആഴ്ചവരി & ഓണം ഫണ്ട്</button>
+        <button class="nav-btn" data-view="fines">⚖️ E2. ഫൈൻ / പിഴ (Fines & Penalties)</button>
         <button class="nav-btn" data-view="member-loans">💳 F. മെമ്പർ ലോൺ (Member Loans)</button>
         <button class="nav-btn" data-view="outside-loans">🤝 G. പുറമെ കൊടുക്കുന്ന ലോൺ</button>
         <button class="nav-btn" data-view="loan-repayment">💰 F/G. ലോൺ തിരിച്ചടവ് & Rules</button>
@@ -2222,6 +2223,221 @@ input, select, textarea {
         </div>
       </section>
 
+      <!-- VIEW E2: MEMBER FINES & PENALTIES (INCOME - SEPARATE FROM DEPOSITS) -->
+      <section id="view-fines" class="view">
+        <div class="view-header">
+          <h2>⚖️ E2. അംഗങ്ങളുടെ ഫൈൻ / പിഴ മാനേജ്‌മെന്റ് (Fines & Penalties — Income Only)</h2>
+        </div>
+
+        <div class="diagnostic-banner diagnostic-ok">
+          ℹ️ ഇവിടെ ചേർക്കുന്ന ഫൈൻ തുകകൾ അംഗങ്ങളുടെ ആഴ്ചവരി / ഫണ്ട് നിക്ഷേപങ്ങളിൽ കലരില്ല — നേരിട്ട് സംഘത്തിന്റെ വരുമാനമായി (<strong>Fines &amp; Penalties — Profit &amp; Loss Income</strong>) ഡബിൾ-എൻട്രി Receipt വൗച്ചർ വഴി രേഖപ്പെടുത്തും.
+        </div>
+
+        <!-- TAB 0: BULK FINE ENTRY -->
+        <div class="panel">
+          <h3>⚡ ബൾക്ക് ഫൈൻ എൻട്രി (Bulk Fine Collection — Absent Auto-Fill)</h3>
+          <p class="subtext">തീയതിയും കാരണവും തിരഞ്ഞെടുത്ത് എല്ലാ അംഗങ്ങളുടെയും ഫൈൻ ഒറ്റത്തവണയായി ചേർക്കാം. ആ ദിവസത്തെ ഹാജറിൽ <strong>ആബ്സെന്റ് (A)</strong> ആയവർക്ക് മാത്രം തുക നിറയ്ക്കാൻ താഴെയുള്ള ബട്ടൺ ഉപയോഗിക്കാം.</p>
+          <form onsubmit="App.saveBulkFines(event)">
+            <div class="form-grid-4">
+              <div class="form-row">
+                <label>തീയതി (Date) *</label>
+                <input type="date" id="bulk-fine-date" required onchange="App.renderBulkFinesSheet()">
+              </div>
+              <div class="form-row">
+                <label>ഫൈൻ കാരണം (Category) *</label>
+                <select id="bulk-fine-cat">
+                  <option value="ആബ്സെന്റ് ഫൈൻ (Absent Fine)">ആബ്സെന്റ് ഫൈൻ (Absent Fine)</option>
+                  <option value="മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)">മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)</option>
+                  <option value="ലോൺ താമസ പിഴ (Loan Late Penalty)">ലോൺ താമസ പിഴ (Loan Late Penalty)</option>
+                  <option value="ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)">ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)</option>
+                  <option value="മറ്റ് പിഴകൾ (Other Fine)">മറ്റ് പിഴകൾ (Other Fine)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>ക്യാഷ് / ബാങ്ക് അക്കൗണ്ട് *</label>
+                <select id="bulk-fine-cash" required></select>
+              </div>
+              <div class="form-row">
+                <label>പൊതു കുറിപ്പ് (Notes)</label>
+                <input type="text" id="bulk-fine-notes" placeholder="ഉദാ: ഞായറാഴ്ച മീറ്റിംഗ് ഫൈൻ">
+              </div>
+            </div>
+
+            <div class="tier-box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <label style="font-weight:700;margin:0;">ഓട്ടോ-ഫിൽ തുക (₹):</label>
+              <input type="number" step="0.01" min="0" id="bulk-fine-fill-amt" value="10" style="width:110px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.fillBulkFinesForAbsent()">🚫 ആബ്സെന്റ് (A) ആയവർക്ക് മാത്രം നിറയ്ക്കുക</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="App.fillBulkFinesAll()">Fill All</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="App.clearBulkFinesAmounts()">🧹 Clear (₹0)</button>
+            </div>
+
+            <div class="table-wrap" style="max-height:360px;overflow-y:auto;margin-bottom:12px;">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Sl#</th>
+                    <th>അംഗത്തിന്റെ പേര്</th>
+                    <th>അന്നത്തെ ഹാജർ (Attendance)</th>
+                    <th>വ്യക്തിഗത കുറിപ്പ് (Note)</th>
+                    <th class="text-right">ഫൈൻ തുക (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="bulk-fines-body"></tbody>
+                <tfoot>
+                  <tr class="totals-row">
+                    <th colspan="5" id="bulk-fine-summary-cell">ആകെ ഫൈൻ തുക (Total Bulk Fine Income)</th>
+                    <th class="text-right" id="bulk-fine-total">₹0.00</th>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <button type="submit" class="btn btn-primary w-full">💾 ബൾക്ക് ഫൈൻ സേവ് ചെയ്യുക (Post Fine Income Voucher)</button>
+          </form>
+        </div>
+
+        <!-- TAB 1: SINGLE MEMBER FINE ENTRY -->
+        <div class="panel">
+          <h3>➕ ഒറ്റ അംഗത്തിന്റെ ഫൈൻ എൻട്രി (Single Member Fine)</h3>
+          <p class="subtext">ഒരു അംഗത്തിൽ നിന്ന് മാത്രം പിഴ ഈടാക്കുമ്പോൾ ഇവിടെ വേഗത്തിൽ രേഖപ്പെടുത്താം.</p>
+          <form onsubmit="App.saveSingleFine(event)">
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label>തീയതി (Date) *</label>
+                <input type="date" id="fine-date" required>
+              </div>
+              <div class="form-row">
+                <label>മെമ്പർ തിരഞ്ഞെടുക്കുക *</label>
+                <select id="fine-member" required></select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label>ഫൈൻ കാരണം (Category) *</label>
+                <select id="fine-cat" required>
+                  <option value="ആബ്സെന്റ് ഫൈൻ (Absent Fine)">ആബ്സെന്റ് ഫൈൻ (Absent Fine)</option>
+                  <option value="മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)">മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)</option>
+                  <option value="ലോൺ താമസ പിഴ (Loan Late Penalty)">ലോൺ താമസ പിഴ (Loan Late Penalty)</option>
+                  <option value="ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)">ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)</option>
+                  <option value="മറ്റ് പിഴകൾ (Other Fine)">മറ്റ് പിഴകൾ (Other Fine)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>ക്യാഷ് / ബാങ്ക് അക്കൗണ്ട് *</label>
+                <select id="fine-cash" required></select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label>ഫൈൻ തുക (₹) *</label>
+                <input type="number" step="0.01" min="0" id="fine-amount" value="0" required>
+              </div>
+              <div class="form-row">
+                <label>കുറിപ്പ് / വിശദാംശം</label>
+                <input type="text" id="fine-notes" placeholder="കാരണം എഴുതാം...">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-full">💾 ഫൈൻ എൻട്രി സേവ് ചെയ്യുക</button>
+          </form>
+        </div>
+
+        <!-- TAB 2: MEMBER-WISE FINE REPORT -->
+        <div class="panel">
+          <div class="flex-between">
+            <h3>📊 അംഗം തിരിച്ചുള്ള ഫൈൻ റിപ്പോർട്ട് (Member-wise Fine Summary)</h3>
+            <div class="filter-bar">
+              <input type="date" id="fine-rpt-from" class="input-sm" onchange="App.renderFinesReport()">
+              <input type="date" id="fine-rpt-to" class="input-sm" onchange="App.renderFinesReport()">
+              <select id="fine-rpt-cat" class="input-sm" onchange="App.renderFinesReport()">
+                <option value="ALL">എല്ലാ ഫൈൻ കാരണങ്ങളും (All)</option>
+                <option value="ആബ്സെന്റ് ഫൈൻ (Absent Fine)">ആബ്സെന്റ് ഫൈൻ</option>
+                <option value="മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)">മീറ്റിംഗ് താമസ ഫൈൻ</option>
+                <option value="ലോൺ താമസ പിഴ (Loan Late Penalty)">ലോൺ താമസ പിഴ</option>
+                <option value="ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)">ആഴ്ചവരി താമസ ഫൈൻ</option>
+                <option value="മറ്റ് പിഴകൾ (Other Fine)">മറ്റ് പിഴകൾ</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Reports.exportTableToCSV('fine-summary-table', 'Member_Wise_Fine_Report')">📥 CSV / Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Print</button>
+            </div>
+          </div>
+          <p class="subtext">തിരഞ്ഞെടുത്ത കാലയളവിൽ ഓരോ അംഗവും അടച്ച ഫൈനിന്റെ എണ്ണവും ആകെ തുകയും (നിക്ഷേപത്തിൽ ഉൾപ്പെടാത്ത സംഘം വരുമാനം).</p>
+          <div class="table-wrap">
+            <table class="table" id="fine-summary-table">
+              <thead>
+                <tr>
+                  <th>Sl#</th>
+                  <th>അംഗത്തിന്റെ പേര്</th>
+                  <th class="text-right">ആബ്സെന്റ് ഫൈൻ</th>
+                  <th class="text-right">താമസ ഫൈൻ</th>
+                  <th class="text-right">ലോൺ പിഴ</th>
+                  <th class="text-right">മറ്റ് പിഴകൾ</th>
+                  <th class="text-right">ആകെ തവണ</th>
+                  <th class="text-right">ആകെ ഫൈൻ (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="fine-summary-body"></tbody>
+              <tfoot>
+                <tr class="totals-row">
+                  <th colspan="2">ആകെ (Grand Total Fine Income)</th>
+                  <th class="text-right" id="fine-tot-abs">₹0.00</th>
+                  <th class="text-right" id="fine-tot-late">₹0.00</th>
+                  <th class="text-right" id="fine-tot-loan">₹0.00</th>
+                  <th class="text-right" id="fine-tot-oth">₹0.00</th>
+                  <th class="text-right" id="fine-tot-cnt">0</th>
+                  <th class="text-right" id="fine-tot-all">₹0.00</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: FINE REGISTER (ALL ENTRIES WITH DELETE & AUTO-VOUCHER ADJUST) -->
+        <div class="panel">
+          <div class="flex-between">
+            <h3>📋 ഫൈൻ രജിസ്റ്റർ (All Fine Entries &amp; Voucher Management)</h3>
+            <div class="filter-bar">
+              <input type="date" id="fine-reg-from" class="input-sm" onchange="App.renderFinesRegister()">
+              <input type="date" id="fine-reg-to" class="input-sm" onchange="App.renderFinesRegister()">
+              <select id="fine-reg-member" class="input-sm" onchange="App.renderFinesRegister()"></select>
+              <select id="fine-reg-cat" class="input-sm" onchange="App.renderFinesRegister()">
+                <option value="ALL">എല്ലാ കാരണങ്ങളും</option>
+                <option value="ആബ്സെന്റ് ഫൈൻ (Absent Fine)">ആബ്സെന്റ് ഫൈൻ</option>
+                <option value="മീറ്റിംഗ് താമസ ഫൈൻ (Late Coming)">മീറ്റിംഗ് താമസ ഫൈൻ</option>
+                <option value="ലോൺ താമസ പിഴ (Loan Late Penalty)">ലോൺ താമസ പിഴ</option>
+                <option value="ആഴ്ചവരി താമസ ഫൈൻ (Thrift Late)">ആഴ്ചവരി താമസ ഫൈൻ</option>
+                <option value="മറ്റ് പിഴകൾ (Other Fine)">മറ്റ് പിഴകൾ</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Reports.exportTableToCSV('fine-register-table', 'Fine_Register_All')">📥 CSV</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Print</button>
+            </div>
+          </div>
+          <p class="subtext">ഏതെങ്കിലും ഫൈൻ എൻട്രി ഒഴിവാക്കുമ്പോൾ (Delete) അതുമായി ബന്ധപ്പെട്ട അക്കൗണ്ട് വൗച്ചറിന്റെ തുകയും തനിയെ അഡ്ജസ്റ്റ് ആകും.</p>
+          <div class="table-wrap">
+            <table class="table" id="fine-register-table">
+              <thead>
+                <tr>
+                  <th>തീയതി</th>
+                  <th>വൗച്ചർ #</th>
+                  <th>അംഗത്തിന്റെ പേര്</th>
+                  <th>ഫൈൻ കാരണം</th>
+                  <th>കുറിപ്പ്</th>
+                  <th class="text-right">തുക (₹)</th>
+                  <th>ആക്ഷൻ</th>
+                </tr>
+              </thead>
+              <tbody id="fine-register-body"></tbody>
+              <tfoot>
+                <tr class="totals-row">
+                  <th colspan="5">ആകെ (Filtered Total)</th>
+                  <th class="text-right" id="fine-reg-total">₹0.00</th>
+                  <th></th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW H: QUICK INCOME / EXPENSE -->
       <section id="view-quick-ie" class="view">
         <div class="view-header">
@@ -2955,14 +3171,14 @@ input, select, textarea {
   </div>
 
   <footer class="portal-footer">
-    <span>© കളരി സ്വയംസഹായ സംഘം (Kalari SHG) — Double-Entry Accounting Portal (v17)</span>
+    <span>© കളരി സ്വയംസഹായ സംഘം (Kalari SHG) — Double-Entry Accounting Portal (v18)</span>
     <span id="portal-footer-fy">FY: 2026-2027 (Aug – Jul)</span>
   </footer>
 
 
   <script>
 const DB_NAME = 'Kalari_SHG_Clean_DB_2026_v6';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 // One-time automatic purge of old databases and localStorage keys
 (function purgeLegacyDatabasesOnce() {
@@ -3004,6 +3220,7 @@ const Database = {
           { name: 'outside_borrowers', key: 'id', indexes: ['sponsorMemberId'] },
           { name: 'fund_transactions', key: 'id', indexes: ['memberId', 'date'] },
           { name: 'member_attendance', key: 'id', indexes: ['memberId', 'date', 'status'] },
+          { name: 'member_fines', key: 'id', indexes: ['memberId', 'date', 'category'] },
           { name: 'financial_years', key: 'id' },
           { name: 'audit_logs', key: 'id', indexes: ['timestamp', 'entityId'] },
           { name: 'sync_queue', key: 'id', indexes: ['status'] },
@@ -4724,6 +4941,7 @@ const SYNC_STORES_V17 = [
   'fund_types',
   'fund_transactions',
   'member_attendance',
+  'member_fines',
   'loan_interest_rules',
   'loan_accounts',
   'loan_transactions',
@@ -4845,7 +5063,8 @@ const SyncEngine = {
     const l = (snap.loan_accounts || []).length;
     const f = (snap.fund_transactions || []).length;
     const c = (snap.chitties || []).length;
-    return (m === 0 && v === 0 && l === 0 && f === 0 && c === 0);
+    const fn = (snap.member_fines || []).length;
+    return (m === 0 && v === 0 && l === 0 && f === 0 && c === 0 && fn === 0);
   },
 
   async checkServerVersion(apiUrl) {
@@ -6152,7 +6371,7 @@ const App = {
 
   setDefaultDates() {
     const today = new Date().toISOString().split('T')[0];
-    ['qie-date', 'v-date', 'mem-joined', 'fnd-date', 'mln-date', 'oln-date', 'rep-date', 'bs-asof', 'brs-asof', 'wa-pending-date', 'tally-date'].forEach(id => {
+    ['qie-date', 'v-date', 'mem-joined', 'fnd-date', 'mln-date', 'oln-date', 'rep-date', 'bs-asof', 'brs-asof', 'wa-pending-date', 'tally-date', 'bulk-fine-date', 'fine-date'].forEach(id => {
       const el = document.getElementById(id);
       if (el && !el.value) el.value = today;
     });
@@ -6200,6 +6419,7 @@ const App = {
     await this.renderFunds();
     await this.renderLoansAndRepayments();
     await this.renderBulkFundsSheet();
+    await this.renderFinesModule();
     await this.renderMemberWiseLoanRepaymentGrids();
     await this.renderChitties();
     if (typeof this.renderAdvancedSuite === 'function') await this.renderAdvancedSuite();
@@ -7350,6 +7570,489 @@ const App = {
     this.notify(`പലിശ നിയമം "${r.name}" അപ്ഡേറ്റ് ചെയ്തു!`);
   },
 
+  // E2. MEMBER FINES & PENALTIES (INCOME ONLY - NEVER MIXED WITH MEMBER DEPOSITS)
+  async ensureFineIncomeLedger() {
+    let fineLdg = await Database.get('ledgers', 'LDG_FINE');
+    if (!fineLdg) {
+      fineLdg = {
+        id: 'LDG_FINE',
+        name: 'Fines & Penalties (പിഴ വരുമാനം)',
+        groupId: 'GRP_INC',
+        openingPaise: 0,
+        obType: 'Cr',
+        active: true
+      };
+      await Database.put('ledgers', fineLdg, null, true);
+    }
+    return fineLdg.id;
+  },
+
+  async renderFinesModule() {
+    await this.renderBulkFinesSheet();
+    await this.renderSingleFineFormDropdowns();
+    await this.renderFinesReport();
+    await this.renderFinesRegister();
+  },
+
+  async renderSingleFineFormDropdowns() {
+    const members = (await Database.getAll('members')).filter(m => m.status !== 'Left');
+    const ledgers = await Database.getAll('ledgers');
+    const cashLedgers = ledgers.filter(l => l.groupId === 'GRP_CASH' || l.groupId === 'GRP_BANK');
+    const cashOpts = cashLedgers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+
+    const fCash = document.getElementById('fine-cash');
+    if (fCash) {
+      const cur = fCash.value;
+      fCash.innerHTML = cashOpts;
+      if (cur) fCash.value = cur;
+    }
+    const fMem = document.getElementById('fine-member');
+    if (fMem) {
+      const cur = fMem.value;
+      fMem.innerHTML = members.map(m => `<option value="${m.id}">${m.serialNo} - ${m.name}</option>`).join('');
+      if (cur) fMem.value = cur;
+    }
+    const regMem = document.getElementById('fine-reg-member');
+    if (regMem) {
+      const cur = regMem.value || 'ALL';
+      regMem.innerHTML = '<option value="ALL">എല്ലാ അംഗങ്ങളും (All Members)</option>' +
+        members.map(m => `<option value="${m.id}" ${m.id === cur ? 'selected' : ''}>${m.serialNo} - ${m.name}</option>`).join('');
+    }
+  },
+
+  async renderBulkFinesSheet() {
+    const tbody = document.getElementById('bulk-fines-body');
+    if (!tbody) return;
+    const members = (await Database.getAll('members')).filter(m => m.status === 'Active');
+    const ledgers = await Database.getAll('ledgers');
+    const cashSel = document.getElementById('bulk-fine-cash');
+    if (cashSel) {
+      const curCash = cashSel.value;
+      cashSel.innerHTML = ledgers
+        .filter(l => l.groupId === 'GRP_CASH' || l.groupId === 'GRP_BANK')
+        .map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+      if (curCash) cashSel.value = curCash;
+    }
+
+    const dateInput = document.getElementById('bulk-fine-date');
+    if (dateInput && !dateInput.value) {
+      dateInput.value = new Date().toISOString().split('T')[0];
+    }
+    const targetDate = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+
+    const attAll = await Database.getAll('member_attendance');
+    const attByMember = {};
+    attAll.filter(a => a.date === targetDate).forEach(a => {
+      attByMember[a.memberId] = a.status;
+    });
+
+    const attBadges = {
+      'P': '<span class="badge-ok">P (Present)</span>',
+      'L': '<span class="badge-warn">L (Leave)</span>',
+      'SL': '<span class="badge" style="background:#e0e7ff;color:#3730a3;">SL (Sp. Leave)</span>',
+      'A': '<span class="badge-danger">A (Absent)</span>'
+    };
+
+    const existingVals = {};
+    const existingNotes = {};
+    tbody.querySelectorAll('tr[data-member-id]').forEach(tr => {
+      const id = tr.dataset.memberId;
+      existingVals[id] = tr.querySelector('.bulk-fine-amt')?.value || '0';
+      existingNotes[id] = tr.querySelector('.bulk-fine-note')?.value || '';
+    });
+
+    tbody.innerHTML = '';
+    if (members.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6">ആദ്യം അംഗങ്ങളെ ചേർക്കുക (D. മെമ്പർ രജിസ്റ്റർ).</td></tr>';
+      this.updateBulkFineTotal();
+      return;
+    }
+
+    members.forEach((m, idx) => {
+      const att = attByMember[m.id] || '';
+      const attHtml = att ? (attBadges[att] || att) : '<small style="color:#64748b;">രേഖപ്പെടുത്തിയിട്ടില്ല</small>';
+      const val = existingVals[m.id] !== undefined ? existingVals[m.id] : '0';
+      const noteVal = existingNotes[m.id] || '';
+      tbody.innerHTML += `
+        <tr data-member-id="${m.id}" data-member-name="${m.name}" data-member-serial="${m.serialNo || ''}" data-att="${att}">
+          <td>${idx + 1}</td>
+          <td><strong>${m.serialNo}</strong></td>
+          <td><strong>${this.formatMemberName(m)}</strong></td>
+          <td>${attHtml}</td>
+          <td><input type="text" class="bulk-fine-note input-sm" style="width:100%;" value="${noteVal}" placeholder="കുറിപ്പ്"></td>
+          <td class="text-right"><input type="number" step="0.01" min="0" class="bulk-fine-amt bulk-input" value="${val}" oninput="App.updateBulkFineTotal()"></td>
+        </tr>
+      `;
+    });
+    this.updateBulkFineTotal();
+  },
+
+  fillBulkFinesForAbsent() {
+    const amt = Number(document.getElementById('bulk-fine-fill-amt')?.value || 0);
+    if (amt <= 0) {
+      this.notify('ആദ്യം ഫൈൻ തുക നൽകുക (ഉദാ: 10, 20)!', 'error');
+      return;
+    }
+    let absentCount = 0;
+    document.querySelectorAll('#bulk-fines-body tr[data-member-id]').forEach(tr => {
+      const inp = tr.querySelector('.bulk-fine-amt');
+      if (!inp) return;
+      if (tr.dataset.att === 'A') {
+        inp.value = amt.toFixed(2);
+        absentCount++;
+      } else {
+        inp.value = '0';
+      }
+    });
+    this.updateBulkFineTotal();
+    if (absentCount === 0) {
+      this.notify('ഈ തീയതിയിൽ ഹാജർ രജിസ്റ്ററിൽ ആബ്സെന്റ് (A) ആയി ആരെയും കണ്ടെത്തിയില്ല. ആദ്യം ആ ദിവസത്തെ ഹാജർ സേവ് ചെയ്യുകയോ തുക നേരിട്ട് നൽകുകയോ ചെയ്യാം.', 'error');
+    } else {
+      this.notify(`ആബ്സെന്റ് (A) ആയ ${absentCount} അംഗങ്ങൾക്ക് ₹${amt.toFixed(2)} വീതം നിറച്ചു!`);
+    }
+  },
+
+  fillBulkFinesAll() {
+    const amt = Number(document.getElementById('bulk-fine-fill-amt')?.value || 0);
+    document.querySelectorAll('#bulk-fines-body .bulk-fine-amt').forEach(inp => {
+      inp.value = amt.toFixed(2);
+    });
+    this.updateBulkFineTotal();
+  },
+
+  clearBulkFinesAmounts() {
+    document.querySelectorAll('#bulk-fines-body .bulk-fine-amt').forEach(inp => {
+      inp.value = '0';
+    });
+    this.updateBulkFineTotal();
+  },
+
+  updateBulkFineTotal() {
+    let totPaise = 0;
+    let cnt = 0;
+    document.querySelectorAll('#bulk-fines-body .bulk-fine-amt').forEach(inp => {
+      const p = Accounting.toPaise(inp.value);
+      if (p > 0) {
+        totPaise += p;
+        cnt++;
+      }
+    });
+    const totEl = document.getElementById('bulk-fine-total');
+    if (totEl) totEl.textContent = Accounting.formatINR(totPaise);
+    const sumEl = document.getElementById('bulk-fine-summary-cell');
+    if (sumEl) sumEl.textContent = `ആകെ ഫൈൻ തുക (${cnt} അംഗങ്ങൾ — Profit & Loss Income)`;
+  },
+
+  async saveBulkFines(e) {
+    e.preventDefault();
+    if (!Controls.checkPermission(this.currentRole(), 'canCreateDraft')) {
+      this.notify('Auditor റോളിന് ഫൈൻ എൻട്രി ചേർക്കാൻ അനുമതിയില്ല!', 'error');
+      return;
+    }
+    const date = document.getElementById('bulk-fine-date').value;
+    const lockCheck = await Controls.validateDateAgainstLock(date);
+    if (!lockCheck.allowed) {
+      this.notify(lockCheck.error, 'error');
+      return;
+    }
+
+    const category = document.getElementById('bulk-fine-cat').value;
+    const cashLedgerId = document.getElementById('bulk-fine-cash').value;
+    const commonNotes = (document.getElementById('bulk-fine-notes')?.value || '').trim();
+    const fineLedgerId = await this.ensureFineIncomeLedger();
+
+    const rows = Array.from(document.querySelectorAll('#bulk-fines-body tr[data-member-id]'));
+    const entries = [];
+    let totalPaise = 0;
+
+    rows.forEach(tr => {
+      const p = Accounting.toPaise(tr.querySelector('.bulk-fine-amt')?.value || 0);
+      const rowNote = (tr.querySelector('.bulk-fine-note')?.value || '').trim();
+      if (p > 0) {
+        entries.push({
+          memberId: tr.dataset.memberId,
+          memberName: tr.dataset.memberName,
+          serialNo: tr.dataset.memberSerial || '',
+          amountPaise: p,
+          notes: rowNote || commonNotes
+        });
+        totalPaise += p;
+      }
+    });
+
+    if (entries.length === 0 || totalPaise <= 0) {
+      this.notify('കുറഞ്ഞത് ഒരു അംഗത്തിനെങ്കിലും ഫൈൻ തുക നൽകുക!', 'error');
+      return;
+    }
+
+    const vouchers = await Database.getAll('vouchers');
+    const voucherId = Database.uuid('VCH');
+    const voucherNo = `FIN-${1001 + vouchers.length}`;
+    const vStatus = Controls.checkPermission(this.currentRole(), 'canPostVoucher') ? 'Posted' : 'Draft';
+    const narration = `Bulk Fine Income: ${category} (${entries.length} Members)${commonNotes ? ' - ' + commonNotes : ''}`;
+
+    const lines = [
+      { id: Database.uuid('VLN'), voucherId, ledgerId: cashLedgerId, debitPaise: totalPaise, creditPaise: 0, note: narration },
+      { id: Database.uuid('VLN'), voucherId, ledgerId: fineLedgerId, debitPaise: 0, creditPaise: totalPaise, note: narration }
+    ];
+
+    await Database.saveVoucherAtomic({
+      id: voucherId, voucherNo, date, type: 'Receipt', status: vStatus, narration, ref: category
+    }, lines, { user: this.currentRole(), action: 'BULK_FINE_COLLECTION', reason: narration });
+
+    for (const item of entries) {
+      await Database.put('member_fines', {
+        id: Database.uuid('FIN'),
+        date,
+        memberId: item.memberId,
+        serialNo: item.serialNo,
+        memberName: item.memberName,
+        category,
+        amountPaise: item.amountPaise,
+        cashLedgerId,
+        voucherId,
+        voucherNo,
+        notes: item.notes,
+        isBulk: true
+      }, null, true);
+    }
+
+    if (document.getElementById('bulk-fine-notes')) document.getElementById('bulk-fine-notes').value = '';
+    this.clearBulkFinesAmounts();
+    await this.refreshAllViews();
+    this.notify(`✅ ${entries.length} അംഗങ്ങളുടെ ഫൈൻ (${Accounting.formatINR(totalPaise)}) വരുമാനമായി സേവ് ചെയ്തു (${voucherNo})!`);
+  },
+
+  async saveSingleFine(e) {
+    e.preventDefault();
+    if (!Controls.checkPermission(this.currentRole(), 'canCreateDraft')) {
+      this.notify('Auditor റോളിന് ഫൈൻ എൻട്രി ചേർക്കാൻ അനുമതിയില്ല!', 'error');
+      return;
+    }
+    const date = document.getElementById('fine-date').value;
+    const lockCheck = await Controls.validateDateAgainstLock(date);
+    if (!lockCheck.allowed) {
+      this.notify(lockCheck.error, 'error');
+      return;
+    }
+
+    const memberId = document.getElementById('fine-member').value;
+    const member = await Database.get('members', memberId);
+    const category = document.getElementById('fine-cat').value;
+    const cashLedgerId = document.getElementById('fine-cash').value;
+    const amountPaise = Accounting.toPaise(document.getElementById('fine-amount').value);
+    const notes = (document.getElementById('fine-notes')?.value || '').trim();
+
+    if (!member) {
+      this.notify('മെമ്പറെ തിരഞ്ഞെടുക്കുക!', 'error');
+      return;
+    }
+    if (amountPaise <= 0) {
+      this.notify('ഫൈൻ തുക പൂജ്യത്തേക്കാൾ കൂടുതലായിരിക്കണം!', 'error');
+      return;
+    }
+
+    const fineLedgerId = await this.ensureFineIncomeLedger();
+    const vouchers = await Database.getAll('vouchers');
+    const voucherId = Database.uuid('VCH');
+    const voucherNo = `FIN-${1001 + vouchers.length}`;
+    const vStatus = Controls.checkPermission(this.currentRole(), 'canPostVoucher') ? 'Posted' : 'Draft';
+    const narration = `Fine (${category}) from ${member.name}${notes ? ' - ' + notes : ''}`;
+
+    const lines = [
+      { id: Database.uuid('VLN'), voucherId, ledgerId: cashLedgerId, debitPaise: amountPaise, creditPaise: 0, note: narration },
+      { id: Database.uuid('VLN'), voucherId, ledgerId: fineLedgerId, debitPaise: 0, creditPaise: amountPaise, note: narration }
+    ];
+
+    await Database.saveVoucherAtomic({
+      id: voucherId, voucherNo, date, type: 'Receipt', status: vStatus, narration, ref: category
+    }, lines, { user: this.currentRole(), action: 'SINGLE_FINE_COLLECTION', reason: narration });
+
+    await Database.put('member_fines', {
+      id: Database.uuid('FIN'),
+      date,
+      memberId: member.id,
+      serialNo: member.serialNo || '',
+      memberName: member.name,
+      category,
+      amountPaise,
+      cashLedgerId,
+      voucherId,
+      voucherNo,
+      notes,
+      isBulk: false
+    }, { user: this.currentRole(), action: 'CREATE_MEMBER_FINE', reason: narration });
+
+    document.getElementById('fine-amount').value = '0';
+    if (document.getElementById('fine-notes')) document.getElementById('fine-notes').value = '';
+    await this.refreshAllViews();
+    this.notify(`✅ ${member.name} — ഫൈൻ ${Accounting.formatINR(amountPaise)} വരുമാനമായി സേവ് ചെയ്തു (${voucherNo})!`);
+  },
+
+  async renderFinesReport() {
+    const tbody = document.getElementById('fine-summary-body');
+    if (!tbody) return;
+    const fromDate = document.getElementById('fine-rpt-from')?.value || '';
+    const toDate = document.getElementById('fine-rpt-to')?.value || '';
+    const catFilter = document.getElementById('fine-rpt-cat')?.value || 'ALL';
+
+    const members = (await Database.getAll('members')).filter(m => m.status !== 'Left');
+    const fines = await Database.getAll('member_fines');
+
+    const agg = {};
+    members.forEach(m => {
+      agg[m.id] = { member: m, abs: 0, late: 0, loan: 0, oth: 0, cnt: 0, tot: 0 };
+    });
+
+    fines.forEach(fn => {
+      if (fromDate && fn.date < fromDate) return;
+      if (toDate && fn.date > toDate) return;
+      if (catFilter !== 'ALL' && fn.category !== catFilter) return;
+
+      if (!agg[fn.memberId]) {
+        agg[fn.memberId] = {
+          member: { id: fn.memberId, serialNo: fn.serialNo || '-', name: fn.memberName || '-' },
+          abs: 0, late: 0, loan: 0, oth: 0, cnt: 0, tot: 0
+        };
+      }
+      const r = agg[fn.memberId];
+      const p = Number(fn.amountPaise || 0);
+      const cat = fn.category || '';
+      if (cat.includes('ആബ്സെന്റ്') || cat.includes('Absent')) r.abs += p;
+      else if (cat.includes('ലോൺ') || cat.includes('Loan')) r.loan += p;
+      else if (cat.includes('താമസ') || cat.includes('Late')) r.late += p;
+      else r.oth += p;
+      r.cnt += 1;
+      r.tot += p;
+    });
+
+    tbody.innerHTML = '';
+    let gAbs = 0, gLate = 0, gLoan = 0, gOth = 0, gCnt = 0, gAll = 0;
+
+    Object.values(agg).forEach(r => {
+      gAbs += r.abs; gLate += r.late; gLoan += r.loan; gOth += r.oth; gCnt += r.cnt; gAll += r.tot;
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${r.member.serialNo}</strong></td>
+          <td><strong>${this.formatMemberName(r.member)}</strong></td>
+          <td class="text-right">${r.abs > 0 ? Accounting.formatINR(r.abs) : '-'}</td>
+          <td class="text-right">${r.late > 0 ? Accounting.formatINR(r.late) : '-'}</td>
+          <td class="text-right">${r.loan > 0 ? Accounting.formatINR(r.loan) : '-'}</td>
+          <td class="text-right">${r.oth > 0 ? Accounting.formatINR(r.oth) : '-'}</td>
+          <td class="text-right">${r.cnt}</td>
+          <td class="text-right"><strong>${Accounting.formatINR(r.tot)}</strong></td>
+        </tr>
+      `;
+    });
+
+    if (!tbody.innerHTML) {
+      tbody.innerHTML = '<tr><td colspan="8">അംഗങ്ങളുടെ വിവരങ്ങൾ ലഭ്യമല്ല.</td></tr>';
+    }
+    if (document.getElementById('fine-tot-abs')) document.getElementById('fine-tot-abs').textContent = Accounting.formatINR(gAbs);
+    if (document.getElementById('fine-tot-late')) document.getElementById('fine-tot-late').textContent = Accounting.formatINR(gLate);
+    if (document.getElementById('fine-tot-loan')) document.getElementById('fine-tot-loan').textContent = Accounting.formatINR(gLoan);
+    if (document.getElementById('fine-tot-oth')) document.getElementById('fine-tot-oth').textContent = Accounting.formatINR(gOth);
+    if (document.getElementById('fine-tot-cnt')) document.getElementById('fine-tot-cnt').textContent = String(gCnt);
+    if (document.getElementById('fine-tot-all')) document.getElementById('fine-tot-all').textContent = Accounting.formatINR(gAll);
+  },
+
+  async renderFinesRegister() {
+    const tbody = document.getElementById('fine-register-body');
+    if (!tbody) return;
+    const fromDate = document.getElementById('fine-reg-from')?.value || '';
+    const toDate = document.getElementById('fine-reg-to')?.value || '';
+    const mFilter = document.getElementById('fine-reg-member')?.value || 'ALL';
+    const catFilter = document.getElementById('fine-reg-cat')?.value || 'ALL';
+
+    const members = await Database.getAll('members');
+    const mMap = {};
+    members.forEach(m => { mMap[m.id] = this.formatMemberName(m); });
+
+    const fines = (await Database.getAll('member_fines')).sort((a, b) => b.date.localeCompare(a.date));
+    tbody.innerHTML = '';
+    let totPaise = 0;
+
+    fines.forEach(fn => {
+      if (fromDate && fn.date < fromDate) return;
+      if (toDate && fn.date > toDate) return;
+      if (mFilter !== 'ALL' && fn.memberId !== mFilter) return;
+      if (catFilter !== 'ALL' && fn.category !== catFilter) return;
+
+      totPaise += Number(fn.amountPaise || 0);
+      const mLabel = mMap[fn.memberId] || fn.memberName || '-';
+      tbody.innerHTML += `
+        <tr>
+          <td>${fn.date}</td>
+          <td><strong>${fn.voucherNo || '-'}</strong></td>
+          <td><strong>${mLabel}</strong></td>
+          <td><span class="badge-warn">${fn.category || 'Fine'}</span></td>
+          <td>${fn.notes || '-'}</td>
+          <td class="text-right"><strong>${Accounting.formatINR(fn.amountPaise)}</strong></td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Reports.printVoucherReceipt('${fn.voucherId}')">🖨️</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="App.deleteFineEntry('${fn.id}')">🗑️ Delete</button>
+          </td>
+        </tr>
+      `;
+    });
+
+    if (!tbody.innerHTML) {
+      tbody.innerHTML = '<tr><td colspan="7">തിരഞ്ഞെടുത്ത കാലയളവിൽ ഫൈൻ എൻട്രികൾ ഒന്നുമില്ല.</td></tr>';
+    }
+    const totEl = document.getElementById('fine-reg-total');
+    if (totEl) totEl.textContent = Accounting.formatINR(totPaise);
+  },
+
+  async deleteFineEntry(fineId) {
+    if (!Controls.checkPermission(this.currentRole(), 'canEditPosted')) {
+      this.notify('ഫൈൻ എൻട്രി ഒഴിവാക്കാൻ Administrator / Accountant റോൾ ആവശ്യമാണ്!', 'error');
+      return;
+    }
+    const fn = await Database.get('member_fines', fineId);
+    if (!fn) return;
+
+    const lockCheck = await Controls.validateDateAgainstLock(fn.date);
+    if (!lockCheck.allowed) {
+      this.notify(lockCheck.error, 'error');
+      return;
+    }
+
+    if (!window.confirm(`⚠️ ${fn.memberName} (${fn.date}) — ${Accounting.formatINR(fn.amountPaise)} ഫൈൻ എൻട്രി ഒഴിവാക്കട്ടെ? ബന്ധപ്പെട്ട വൗച്ചറും തനിയെ അഡ്ജസ്റ്റ് ആകും.`)) return;
+
+    await Database.delete('member_fines', fineId);
+
+    if (fn.voucherId) {
+      const remaining = (await Database.getAll('member_fines')).filter(x => x.voucherId === fn.voucherId);
+      if (remaining.length === 0) {
+        const vLines = (await Database.getAll('voucher_lines')).filter(l => l.voucherId === fn.voucherId);
+        for (const ln of vLines) {
+          await Database.delete('voucher_lines', ln.id);
+        }
+        await Database.delete('vouchers', fn.voucherId);
+      } else {
+        const voucher = await Database.get('vouchers', fn.voucherId);
+        if (voucher) {
+          const newTotal = remaining.reduce((sum, x) => sum + Number(x.amountPaise || 0), 0);
+          const fineLedgerId = await this.ensureFineIncomeLedger();
+          const cashLedgerId = remaining[0].cashLedgerId || fn.cashLedgerId || 'LDG_CASH';
+          voucher.narration = `Fine Income: ${remaining[0].category || 'Fine'} (${remaining.length} Members - Adjusted)`;
+          const newLines = [
+            { id: Database.uuid('VLN'), voucherId: voucher.id, ledgerId: cashLedgerId, debitPaise: newTotal, creditPaise: 0, note: voucher.narration },
+            { id: Database.uuid('VLN'), voucherId: voucher.id, ledgerId: fineLedgerId, debitPaise: 0, creditPaise: newTotal, note: voucher.narration }
+          ];
+          await Database.saveVoucherAtomic(voucher, newLines, {
+            user: this.currentRole(),
+            action: 'ADJUST_FINE_VOUCHER',
+            reason: `Removed fine for ${fn.memberName}`
+          });
+        }
+      }
+    }
+
+    await this.refreshAllViews();
+    this.notify('ഫൈൻ എൻട്രി ഒഴിവാക്കുകയും അക്കൗണ്ട് വൗച്ചർ കൃത്യമായി അഡ്ജസ്റ്റ് ചെയ്യുകയും ചെയ്തു!');
+  },
+
   // H. QUICK INCOME / EXPENSE
   async refreshQuickIEDropdowns() {
     const type = document.getElementById('qie-type').value;
@@ -7850,7 +8553,8 @@ const App = {
       bank_reconciliations: await Database.getAll('bank_reconciliations'),
       members: await Database.getAll('members'),
       fund_transactions: await Database.getAll('fund_transactions'),
-          member_attendance: await Database.getAll('member_attendance'),
+      member_attendance: await Database.getAll('member_attendance'),
+      member_fines: await Database.getAll('member_fines'),
       loan_interest_rules: await Database.getAll('loan_interest_rules'),
       loan_accounts: await Database.getAll('loan_accounts'),
       loan_transactions: await Database.getAll('loan_transactions'),
@@ -7874,7 +8578,7 @@ const App = {
     const file = e.target.files[0];
     if (!file || !confirm('നിലവിലുള്ള ഡാറ്റയ്ക്ക് മുകളിൽ ഈ ബാക്കപ്പ് ഫയൽ റീസ്റ്റോർ ചെയ്യട്ടെ?')) return;
     const data = JSON.parse(await file.text());
-    for (const store of ['shg_settings', 'financial_years', 'bank_reconciliations', 'members', 'fund_transactions', 'member_attendance', 'loan_interest_rules', 'loan_accounts', 'loan_transactions', 'account_groups', 'ledgers', 'vouchers', 'voucher_lines', 'chitties', 'chitty_subscribers', 'chitty_draws']) {
+    for (const store of ['shg_settings', 'financial_years', 'bank_reconciliations', 'members', 'fund_transactions', 'member_attendance', 'member_fines', 'loan_interest_rules', 'loan_accounts', 'loan_transactions', 'account_groups', 'ledgers', 'vouchers', 'voucher_lines', 'chitties', 'chitty_subscribers', 'chitty_draws']) {
       if (Array.isArray(data[store])) {
         for (const rec of data[store]) await Database.put(store, rec);
       }
@@ -7946,8 +8650,10 @@ const App = {
     log('Phase 1: Double-Entry Unbalanced Block', 'Dr ₹500 vs Cr ₹400', 'valid: false', `valid: ${t1.valid}`, t1.valid === false);
 
     // Test 2 (Phase 2): Tiered Member Loan Slab (1% & 2%) + Weekly 14-Wk (12% Cut)
-    const stSlab = LoanEngine.computeLoanStatus({ loanDate: new Date().toISOString().split('T')[0], principalPaise: 2500000, principalRepaidPaise: 0, status: 'Active' }, rules[0]);
-    const prevWk = LoanEngine.computeDisbursementPreview(1400000,rules.find(r => r.id === 'RULE_WEEKLY_14'));
+    const slabRule = rules.find(r => r.id === 'RULE_MEMBER_SLAB') || rules[0];
+    const weeklyRule = rules.find(r => r.id === 'RULE_WEEKLY_14') || rules[rules.length - 1];
+    const stSlab = LoanEngine.computeLoanStatus({ loanDate: new Date().toISOString().split('T')[0], principalPaise: 2500000, principalRepaidPaise: 0, status: 'Active' }, slabRule);
+    const prevWk = LoanEngine.computeDisbursementPreview(1400000, weeklyRule);
     log('Phase 2: Slab (1%/2%) & Weekly (12% Cut / 14 Wks)', '₹25k Member Loan & ₹14k Weekly Loan', 'Slab Int: ₹400, Wk Cut: ₹1,680, EMI: ₹1,000', `Slab: ${Accounting.formatINR(stSlab.currentPeriodInterestPaise)}, Cut: ${Accounting.formatINR(prevWk.upfrontInterestPaise)}, EMI: ${Accounting.formatINR(prevWk.installmentPaise)}`, stSlab.currentPeriodInterestPaise === 40000 && prevWk.upfrontInterestPaise === 168000 && prevWk.installmentPaise === 100000);
 
     // Test 3 (Phase 3): Balance Sheet Equation & P&L Integrity
@@ -9108,8 +9814,10 @@ const App = {
       else otherFundPaise += amt;
     });
 
+    const fines = (await Database.getAll('member_fines')).filter(fn => fn.memberId === memberId);
+    const totalFinesPaise = fines.reduce((sum, fn) => sum + Number(fn.amountPaise || 0), 0);
     const totalSavingsPaise = thriftPaise + onamPaise + monthlySubPaise + dividendPaise + otherFundPaise;
-    return { m, funds, loans, rMap, thriftPaise, onamPaise, monthlySubPaise, dividendPaise, otherFundPaise, totalSavingsPaise };
+    return { m, funds, loans, rMap, thriftPaise, onamPaise, monthlySubPaise, dividendPaise, otherFundPaise, totalSavingsPaise, totalFinesPaise, finesCount: fines.length };
   },
 
   async renderMemberPassbookPreview() {
@@ -9126,6 +9834,7 @@ const App = {
       <div>ആഴ്ചവരി: <strong>${Accounting.formatINR(data.thriftPaise)}</strong> | മാസപ്പിരിവ്: <strong>${Accounting.formatINR(data.monthlySubPaise)}</strong> | ഓണം ഫണ്ട്: <strong>${Accounting.formatINR(data.onamPaise)}</strong></div>
       <div>ലാഭവിഹിതം (Dividend): <strong>${Accounting.formatINR(data.dividendPaise)}</strong> | മറ്റ് ഫണ്ടുകൾ: <strong>${Accounting.formatINR(data.otherFundPaise)}</strong></div>
       <div style="margin-top:4px;color:#1e3a8a;">ആകെ സമ്പാദ്യം (Total Member Balance): <strong>${Accounting.formatINR(data.totalSavingsPaise)}</strong> | ബന്ധപ്പെട്ട ലോണുകൾ: <strong>${data.loans.length}</strong></div>
+      ${data.totalFinesPaise > 0 ? `<div style="margin-top:3px;color:#b45309;font-size:12px;">⚖️ അടച്ച ഫൈൻ (Fines Paid — നിക്ഷേപത്തിൽ ഉൾപ്പെടാത്തത്): <strong>${Accounting.formatINR(data.totalFinesPaise)}</strong> (${data.finesCount} തവണ)</div>` : ''}
     `;
   },
 
@@ -10860,8 +11569,8 @@ window.addEventListener('DOMContentLoaded', () => App.init());
       id: 'mod-funds',
       icon: '🏦',
       ring: 'ring-green',
-      title: 'ആഴ്ചവരി & ഫണ്ടുകൾ',
-      sub: 'Thrift, Onam & Attendance',
+      title: 'ആഴ്ചവരി, ഫണ്ട് & ഫൈൻ',
+      sub: 'Thrift, Onam, Att. & Fines',
       items: [
         { label: 'ഒറ്റത്തവണ ബൾക്ക് പിരിവ് & ഹാജർ എൻട്രി', sub: 'Bulk Weekly Thrift / Onam Fund + P/L/SL/A', view: 'funds', tab: 0 },
         { label: 'പുതിയ തരം പിരിവ് ചേർക്കുക (Custom Fund)', sub: 'Create New Subscription / Welfare Fund', view: 'funds', tab: 1 },
@@ -10870,7 +11579,9 @@ window.addEventListener('DOMContentLoaded', () => App.init());
         { label: 'അംഗങ്ങളുടെ ഹാജർ രജിസ്റ്ററും സംഗ്രഹവും (P/L/SL/A)', sub: 'Member-wise & Date-wise Attendance List', view: 'funds', tab: 4 },
         { label: 'ഫണ്ട് & ആഴ്ചവരി കാലയളവ് തിരിച്ചുള്ള റിപ്പോർട്ട്', sub: 'Period-wise Filtered Fund Report', view: 'funds', tab: 5 },
         { label: 'അംഗം തിരിച്ചുള്ള ഫണ്ട് സംഗ്രഹ പട്ടിക (Pivot Summary)', sub: 'Weekly + Onam + Monthly + Other Matrix', view: 'funds', tab: 6 },
-        { label: 'ബൾക്ക് പിരിവ് മാനേജർ (Edit / Delete Batch)', sub: 'Load & Edit or Delete Entire BLK Batch', view: 'funds', tab: 7 }
+        { label: 'ബൾക്ക് പിരിവ് മാനേജർ (Edit / Delete Batch)', sub: 'Load & Edit or Delete Entire BLK Batch', view: 'funds', tab: 7 },
+        { label: '⚖️ ബൾക്ക് ഫൈൻ എൻട്രി (Absent Auto-Fill)', sub: 'Member Fines Posted to Income (Not Deposits)', view: 'fines', tab: 0 },
+        { label: '⚖️ അംഗം തിരിച്ചുള്ള ഫൈൻ റിപ്പോർട്ടും രജിസ്റ്ററും', sub: 'Member-wise Fine Summary & All Fine Entries', view: 'fines', tab: 2 }
       ]
     },
     {
@@ -10931,6 +11642,7 @@ window.addEventListener('DOMContentLoaded', () => App.init());
       sub: 'Vouchers, Heads & Ledgers',
       items: [
         { label: 'വരവ് / ചെലവ് എളുപ്പത്തിൽ ചേർക്കുക (Quick I/E)', sub: 'Fast Income Receipt & Expense Payment', view: 'quick-ie', tab: 0 },
+        { label: '⚖️ അംഗങ്ങളുടെ ഫൈൻ / പിഴ (Fines Income)', sub: 'Bulk & Single Fine Collection + Member Report', view: 'fines', tab: 0 },
         { label: 'പുതിയ വരവ് / ചെലവ് ഹെഡ് ചേർക്കുക', sub: 'Quickly Add New Income/Expense Ledger', view: 'quick-ie', tab: 1 },
         { label: 'ഡബിൾ-എൻട്രി വൗച്ചർ (Receipt/Payment/Contra/Journal)', sub: 'Full Multi-Line Tally-Style Voucher Entry', view: 'vouchers', tab: null },
         { label: 'ലെഡ്ജർ ചേർക്കുക / ഓപ്പണിംഗ് ബാലൻസ് തിരുത്തുക', sub: 'Create & Edit Ledgers', view: 'masters', tab: 0 },
@@ -11371,6 +12083,7 @@ window.addEventListener('DOMContentLoaded', () => App.init());
     const targetViews = [
       'view-members',
       'view-funds',
+      'view-fines',
       'view-member-loans',
       'view-outside-loans',
       'view-loan-repayment',
@@ -11480,6 +12193,8 @@ window.addEventListener('DOMContentLoaded', () => App.init());
       saveMember: 'ഈ മെമ്പറുടെ വിവരങ്ങൾ സേവ് ചെയ്യട്ടെ?',
       saveFundTransaction: 'ഈ ഫണ്ട് / ആഴ്ചവരി എൻട്രി സേവ് ചെയ്യട്ടെ?',
       saveBulkFundCollection: 'എല്ലാ അംഗങ്ങളുടെയും ബൾക്ക് പിരിവും ഹാജറും സേവ് ചെയ്യട്ടെ?',
+      saveBulkFines: 'ബൾക്ക് ഫൈൻ തുകകൾ സംഘത്തിന്റെ വരുമാനമായി സേവ് ചെയ്യട്ടെ?',
+      saveSingleFine: 'ഈ അംഗത്തിന്റെ ഫൈൻ തുക വരുമാനമായി സേവ് ചെയ്യട്ടെ?',
       addNewFundType: 'ഈ പുതിയ പിരിവ് ഇനം ചേർക്കട്ടെ?',
       saveLoanAccount: 'ഈ ലോൺ വിവരങ്ങൾ സേവ് ചെയ്യട്ടെ?',
       saveLoanRepayment: 'ഈ ലോൺ തിരിച്ചടവ് സേവ് ചെയ്യട്ടെ?',
@@ -11515,7 +12230,7 @@ window.addEventListener('DOMContentLoaded', () => App.init());
       }
     });
 
-    ['refreshAllViews', 'renderBulkFundsSheet', 'renderMemberWiseLoanRepaymentGrids'].forEach(function(rFn) {
+    ['refreshAllViews', 'renderBulkFundsSheet', 'renderBulkFinesSheet', 'renderMemberWiseLoanRepaymentGrids'].forEach(function(rFn) {
       if (typeof App[rFn] === 'function' && !App[rFn]._zeroWrapped) {
         const origR = App[rFn].bind(App);
         const wrappedR = async function() {
